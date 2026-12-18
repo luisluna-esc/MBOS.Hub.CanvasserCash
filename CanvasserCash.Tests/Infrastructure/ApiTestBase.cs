@@ -56,7 +56,10 @@ public abstract class ApiTestBase(ApiFactory factory) : IAsyncLifetime
     // ---------- Equipos y colportores ----------
 
     protected static object TeamBody(long campaignId, string name, long? leaderUserId = null, bool isActive = true) =>
-        new { campaignId, name, leaderUserId, isActive };
+        TeamBody(campaignId, name, leaderUserId is null ? [] : [leaderUserId.Value], isActive);
+
+    protected static object TeamBody(long campaignId, string name, long[] leaderUserIds, bool isActive = true) =>
+        new { campaignId, name, leaderUserIds, isActive };
 
     protected async Task<long> CreateTeam(long campaignId, long? leaderUserId = null) =>
         (await Admin.Post("/api/Teams", TeamBody(campaignId, Unique("Equipo"), leaderUserId)))

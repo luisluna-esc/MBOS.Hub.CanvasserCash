@@ -174,20 +174,30 @@ CREATE TABLE campaign (
     CONSTRAINT ck_campaign_dates CHECK (end_date IS NULL OR end_date >= start_date)
 );
 
--- Equipos participantes de una campaña. leader_user_id: usuario "Lider de Equipo".
+-- Equipos participantes de una campaña.
 CREATE TABLE team (
     team_id BIGSERIAL PRIMARY KEY,
     campaign_id BIGINT NOT NULL,
     name VARCHAR(100) NOT NULL,
-    leader_user_id BIGINT,
     is_active BOOLEAN NOT NULL DEFAULT TRUE,
     CONSTRAINT fk_team_campaign FOREIGN KEY (campaign_id) REFERENCES campaign(campaign_id),
-    CONSTRAINT fk_team_leader FOREIGN KEY (leader_user_id) REFERENCES app_user(app_user_id),
     CONSTRAINT uq_team_campaign_name UNIQUE (campaign_id, name)
 );
 
 CREATE INDEX idx_team_campaign ON team(campaign_id);
-CREATE INDEX idx_team_leader ON team(leader_user_id);
+
+-- Líderes de cada equipo (usuarios "Lider de Equipo"). Un equipo puede tener varios líderes y un
+-- usuario puede liderar varios equipos. Al borrar el equipo se van sus líderes; un usuario que
+-- lidera un equipo no se puede borrar (se desactiva).
+CREATE TABLE team_leader (
+    team_id BIGINT NOT NULL,
+    app_user_id BIGINT NOT NULL,
+    CONSTRAINT pk_team_leader PRIMARY KEY (team_id, app_user_id),
+    CONSTRAINT fk_team_leader_team FOREIGN KEY (team_id) REFERENCES team(team_id) ON DELETE CASCADE,
+    CONSTRAINT fk_team_leader_user FOREIGN KEY (app_user_id) REFERENCES app_user(app_user_id)
+);
+
+CREATE INDEX idx_team_leader_user ON team_leader(app_user_id);
 
 -- Colportores (hoja "Cuenta Individual").
 CREATE TABLE canvasser (

@@ -15,14 +15,15 @@ public class TeamAndCanvasserTests(ApiFactory factory) : ApiTestBase(factory)
 
         var team = (await Admin.Get($"/api/Teams?campaignId={campaignId}")).ShouldBe(HttpStatusCode.OK).Items.Single()!;
         Assert.Equal(name, team["name"]!.GetValue<string>());
-        Assert.Equal(LeaderId, team["leaderUserId"]!.GetValue<long>());
-        Assert.False(string.IsNullOrWhiteSpace(team["leaderName"]?.GetValue<string>()));
+        Assert.Equal([LeaderId], team["leaderUserIds"]!.AsArray().Select(x => x!.GetValue<long>()));
+        Assert.False(string.IsNullOrWhiteSpace(team["leaderNames"]?.GetValue<string>()));
         Assert.Equal(0, team["canvasserCount"]!.GetValue<int>());
 
-        (await Admin.Put($"/api/Teams/{id}", TeamBody(campaignId, name + " B", null, isActive: false))).ShouldBe(HttpStatusCode.OK);
+        (await Admin.Put($"/api/Teams/{id}", TeamBody(campaignId, name + " B", Array.Empty<long>(), isActive: false))).ShouldBe(HttpStatusCode.OK);
         team = (await Admin.Get($"/api/Teams?campaignId={campaignId}")).Items.Single()!;
         Assert.Equal(name + " B", team["name"]!.GetValue<string>());
-        Assert.Null(team["leaderUserId"]?.GetValue<long?>());
+        Assert.Empty(team["leaderUserIds"]!.AsArray());
+        Assert.Null(team["leaderNames"]);
         Assert.False(team["isActive"]!.GetValue<bool>());
 
         (await Admin.Delete($"/api/Teams/{id}")).ShouldBe(HttpStatusCode.OK);

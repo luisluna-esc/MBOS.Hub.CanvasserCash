@@ -13,7 +13,6 @@ public class TeamConfiguration : IEntityTypeConfiguration<Team>
         entity.Property(e => e.TeamId).HasColumnName("team_id").ValueGeneratedOnAdd();
         entity.Property(e => e.CampaignId).HasColumnName("campaign_id");
         entity.Property(e => e.Name).IsRequired().HasMaxLength(100).HasColumnName("name");
-        entity.Property(e => e.LeaderUserId).HasColumnName("leader_user_id");
         entity.Property(e => e.IsActive).HasColumnName("is_active");
     }
 }

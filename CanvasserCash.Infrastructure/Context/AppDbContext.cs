@@ -23,6 +23,7 @@ public class AppDbContext : DbContext
     public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
     public DbSet<Campaign> Campaigns => Set<Campaign>();
     public DbSet<Team> Teams => Set<Team>();
+    public DbSet<TeamLeader> TeamLeaders => Set<TeamLeader>();
     public DbSet<Canvasser> Canvassers => Set<Canvasser>();
     public DbSet<DailyReport> DailyReports => Set<DailyReport>();
     public DbSet<Prize> Prizes => Set<Prize>();

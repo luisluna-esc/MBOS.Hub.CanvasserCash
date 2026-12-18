@@ -3,7 +3,7 @@
 --   M-BOS            : superusuario.
 --   Administrador    : configura campañas, equipos, colportores, premios y registra canjes.
 --   Lider de Equipo  : registra los reportes diarios y colportores de SU equipo
---                      (team.leader_user_id) y ve el ranking.
+--                      (tabla team_leader) y ve el ranking.
 -- Los nombres deben coincidir con CanvasserCash.Application/Services/AppRoles.cs.
 -- =====================================================================
 INSERT INTO role (name, description, is_active) VALUES

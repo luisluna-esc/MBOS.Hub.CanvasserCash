@@ -231,7 +231,7 @@ public class AppUserService : IAppUserService
             };
         }
 
-        if (await _unitOfWork.Repository<Team>().Query().AnyAsync(t => t.LeaderUserId == id))
+        if (await _unitOfWork.Repository<TeamLeader>().Query().AnyAsync(l => l.AppUserId == id))
         {
             return ServiceResponses.BadRequest(id,
                 "El usuario es líder de un equipo. Asigne otro líder o desactívelo en lugar de eliminarlo.");

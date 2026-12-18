@@ -31,9 +31,9 @@ public class TeamScopeService : ITeamScopeService
         if (!_loaded)
         {
             var userId = _currentUser.AppUserId ?? 0;
-            _cached = (await _unitOfWork.Repository<Team>().Query()
-                .Where(t => t.LeaderUserId == userId)
-                .Select(t => t.TeamId)
+            _cached = (await _unitOfWork.Repository<TeamLeader>().Query()
+                .Where(l => l.AppUserId == userId)
+                .Select(l => l.TeamId)
                 .ToListAsync()).ToHashSet();
             _loaded = true;
         }

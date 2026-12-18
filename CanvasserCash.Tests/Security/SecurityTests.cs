@@ -125,6 +125,84 @@ public class SecurityTests(ApiFactory factory) : ApiTestBase(factory)
         Assert.Contains("/catalogs/prizes", admin);
     }
 
+    // ---------- Varios líderes por equipo ----------
+
+    private async Task<ApiClient> ClientFor(string username)
+    {
+        var login = (await Login(username, "Prueba123!")).ShouldBe(HttpStatusCode.OK);
+        var http = Factory.CreateClient();
+        http.Bearer(login.Data["accessToken"]!.GetValue<string>());
+        return new ApiClient(http);
+    }
+
+    [Fact]
+    public async Task Un_equipo_con_dos_lideres_ambos_suben_y_ven_solo_su_equipo()
+    {
+        var (belenId, belen) = await CreateUser();
+        var (pavelId, pavel) = await CreateUser();
+        var campaignId = await CreateCampaign();
+        var teamId = (await Admin.Post("/api/Teams", TeamBody(campaignId, Unique("Centinelas"), [belenId, pavelId])))
+            .ShouldBe(HttpStatusCode.Created).Id;
+        var otherTeamId = await CreateTeam(campaignId);
+        var otherCanvasser = await CreateCanvasser(otherTeamId);
+
+        var team = (await Admin.Get($"/api/Teams?campaignId={campaignId}")).Items.Single(t => t!["teamId"]!.GetValue<long>() == teamId)!;
+        Assert.Equal([belenId, pavelId], team["leaderUserIds"]!.AsArray().Select(x => x!.GetValue<long>()).Order());
+
+        var asBelen = await ClientFor(belen);
+        var asPavel = await ClientFor(pavel);
+
+        // Belén registra un colportor y su reporte; Pavel lo ve y puede corregirlo.
+        var canvasserId = await CreateCanvasser(teamId, asBelen);
+        var reportId = await CreateReport(canvasserId, "2026-02-01", hours: 2, client: asBelen);
+        var seenByPavel = (await asPavel.Get($"/api/DailyReports?campaignId={campaignId}")).ShouldBe(HttpStatusCode.OK).Items;
+        Assert.Equal([reportId], seenByPavel.Select(r => r!["dailyReportId"]!.GetValue<long>()));
+        (await asPavel.Put($"/api/DailyReports/{reportId}", ReportBody(canvasserId, "2026-02-01", hours: 3))).ShouldBe(HttpStatusCode.OK);
+
+        // Ninguno de los dos ve ni toca el otro equipo.
+        foreach (var leader in new[] { asBelen, asPavel })
+        {
+            Assert.Equal([teamId], (await leader.Get($"/api/Teams?campaignId={campaignId}")).Items.Select(t => t!["teamId"]!.GetValue<long>()));
+            (await PostReport(otherCanvasser, "2026-02-01", hours: 1, client: leader)).ShouldBe(HttpStatusCode.Forbidden);
+            (await leader.Get($"/api/Accounts/{otherCanvasser}")).ShouldBe(HttpStatusCode.Forbidden);
+        }
+
+        // Si se le quita el equipo a Pavel, pierde el acceso; Belén lo conserva.
+        (await Admin.Put($"/api/Teams/{teamId}", TeamBody(campaignId, team["name"]!.GetValue<string>(), [belenId]))).ShouldBe(HttpStatusCode.OK);
+        asPavel = await ClientFor(pavel);
+        Assert.Empty((await asPavel.Get($"/api/DailyReports?campaignId={campaignId}")).Items);
+        (await PostReport(canvasserId, "2026-02-02", hours: 1, client: asPavel)).ShouldBe(HttpStatusCode.Forbidden);
+        (await PostReport(canvasserId, "2026-02-02", hours: 1, client: asBelen)).ShouldBe(HttpStatusCode.Created);
+    }
+
+    [Fact]
+    public async Task Un_lider_de_dos_equipos_ve_ambos()
+    {
+        var (userId, username) = await CreateUser();
+        var campaignId = await CreateCampaign();
+        var teamA = await CreateTeam(campaignId, userId);
+        var teamB = await CreateTeam(campaignId, userId);
+        await CreateTeam(campaignId);
+
+        var client = await ClientFor(username);
+        var teams = (await client.Get($"/api/Teams?campaignId={campaignId}")).Items.Select(t => t!["teamId"]!.GetValue<long>()).Order();
+        Assert.Equal(new[] { teamA, teamB }.Order(), teams);
+    }
+
+    [Fact]
+    public async Task Rechaza_lider_inexistente_y_borrar_el_equipo_quita_sus_lideres()
+    {
+        var campaignId = await CreateCampaign();
+        (await Admin.Post("/api/Teams", TeamBody(campaignId, Unique("Equipo"), [LeaderId, 999999]))).ShouldBe(HttpStatusCode.BadRequest);
+
+        var (userId, _) = await CreateUser();
+        var teamId = await CreateTeam(campaignId, userId);
+        (await Admin.Delete($"/api/Teams/{teamId}")).ShouldBe(HttpStatusCode.OK);
+        Assert.Equal(0, await Count("SELECT COUNT(*) FROM team_leader WHERE team_id = @id", teamId));
+        // Ya no lidera nada: ahora sí se puede borrar.
+        (await Admin.Delete($"/api/AppUsers/{userId}")).ShouldBe(HttpStatusCode.OK);
+    }
+
     // ---------- Borrado en cascada de seguridad ----------
 
     [Fact]
@@ -148,7 +226,7 @@ public class SecurityTests(ApiFactory factory) : ApiTestBase(factory)
 
         (await Admin.Delete($"/api/AppUsers/{userId}")).ShouldBe(HttpStatusCode.BadRequest).ShouldMention("Desactívelo");
         var team = (await Admin.Get($"/api/Teams?campaignId={campaignId}")).Items.Single()!;
-        Assert.Equal(userId, team["leaderUserId"]!.GetValue<long>());
+        Assert.Contains(userId, team["leaderUserIds"]!.AsArray().Select(x => x!.GetValue<long>()));
         Assert.Equal(teamId, team["teamId"]!.GetValue<long>());
     }
 
